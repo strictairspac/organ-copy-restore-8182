@@ -18,6 +18,8 @@ def sign(db, run_id, data, actor):
     run = runs.get(db, run_id)
     if run["status"] != JobState.DONE:
         raise HTTPException(409, "批次执行成功后才能签核")
+    if (run.get("result") or {}).get("verdict") == "拒收":
+        raise HTTPException(409, "交卷核验拒收，不能签署复核")
     try:
         db.execute(insert(reviews).values(run_id=run_id, note=data.note, actor=actor, created_at=int(time())))
     except IntegrityError as exc:

@@ -5,6 +5,7 @@ import { table } from "../components/common/table.js";
 import { submit } from "../hooks/submit.js";
 import { navigate } from "../router/router.js";
 import { el } from "../utils/dom.js";
+import { download } from "../utils/format.js";
 
 function queueForm(config, selected) {
   const form = el("form", {class: "queue-form"},
@@ -17,6 +18,25 @@ function queueForm(config, selected) {
     navigate(`runs/${run.id}`);
   });
   return form;
+}
+
+function credentialLink(selected) {
+  if (!selected) return null;
+  const issue = errorText();
+  const button = el("button", {type: "button", class: "quiet", onclick: async () => {
+    button.disabled = true;
+    issue.textContent = "";
+    try {
+      await download(await api.credential(selected.id), `credential-${selected.code}.json`);
+    } catch (error) {
+      issue.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  }}, "下载核验凭据");
+  return el("div", {class: "stack"},
+    el("p", {class: "muted"}, "核验凭据只含摘要与单号，须由巡修组单独交给馆方，不随交卷包发送。"),
+    el("div", {class: "button-row"}, button), issue);
 }
 
 function registration(config, selected) {
@@ -53,6 +73,7 @@ export async function casesPage(config, user, route) {
     el("div", {class: "split case-split"},
       section(selected ? selected.title : "等待选择资料", selected ?
         [el("p", {}, selected.description), operator ? queueForm(config, selected) : empty("当前账号可查看此资料。"),
+          credentialLink(selected),
           el("details", {}, el("summary", {}, "查看业务数据"), el("pre", {}, JSON.stringify(selected.payload, null, 2)))] :
         empty("先登记一条资料，再提交执行。")),
       operator ? section("登记新资料", registration(config, selected)) : null));

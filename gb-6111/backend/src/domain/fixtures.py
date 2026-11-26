@@ -22,17 +22,37 @@ FIXTURES = [
     {
         "code": "ORG-VOL-2411",
         "title": "十一月外借维修卷",
-        "description": "选 W-1131 与 W-1138 复原，工单和子测记随卷，未入选工单不应进入目标。",
+        "description": "选 W-1131 与 W-1138 交卷，工单和子测记随卷，未入选工单不应进入交卷包。",
         "payload": {**BASE_RECORDS, "requested": ["W-1131", "W-1138"]},
     },
     {
-        "code": "ORG-VOL-2411-CORRUPT",
+        "code": "ORG-VOL-2411-DAMAGED",
         "title": "测记归档受损演练",
-        "description": "输入归档传输损伤标记，检查正式导入前即阻断。",
+        "description": "交卷字节被改坏、段摘要保持原值，检查导入前即阻断。",
         "payload": {
             **BASE_RECORDS,
             "requested": ["W-1126"],
             "simulate_damage": "readings",
+        },
+    },
+    {
+        "code": "ORG-VOL-2411-SMUGGLE",
+        "title": "夹带未选工单演练",
+        "description": "交卷混入未指定的 W-1126 及其测记，段摘要重算后自洽，仍应拒收并指明工单。",
+        "payload": {
+            **BASE_RECORDS,
+            "requested": ["W-1131", "W-1138"],
+            "handoff_defect": {"defect": "smuggled_visit", "visit_id": "W-1126"},
+        },
+    },
+    {
+        "code": "ORG-VOL-2411-MISSING",
+        "title": "漏随工测记演练",
+        "description": "W-1131 漏交一条测记且段摘要重算自洽，应拒收并指明 W-1131。",
+        "payload": {
+            **BASE_RECORDS,
+            "requested": ["W-1131", "W-1138"],
+            "handoff_defect": {"defect": "missing_reading", "visit_id": "W-1131", "reading_id": "D-3"},
         },
     },
 ]

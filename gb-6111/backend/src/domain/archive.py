@@ -1,55 +1,34 @@
-from dataclasses import dataclass, replace
 from hashlib import sha256
 
 from .relations import RELATIONS, select_sql
 
 
-@dataclass(frozen=True)
-class Segment:
-    relation: str
-    data: bytes
-    digest: str
-
-    @classmethod
-    def capture(cls, relation, data):
-        return cls(relation, data, sha256(data).hexdigest())
-
-    def verified(self):
-        return sha256(self.data).hexdigest() == self.digest
-
-
 def export_selection(db, source, requested):
-    segments = []
+    """按外键闭包导出各段 COPY 字节，键为关系名。"""
+    contents = {}
     with db.connection.driver_connection.cursor() as cursor:
         for rel in RELATIONS:
             select = select_sql(source, rel)
             with cursor.copy(f"COPY ({select}) TO STDOUT WITH (FORMAT CSV)", (requested,)) as copy:
-                data = b"".join(bytes(chunk) for chunk in copy)
-            segments.append(Segment.capture(rel.key, data))
-    return segments
+                contents[rel.key] = b"".join(bytes(chunk) for chunk in copy)
+    return contents
 
 
-def damage_segment(segments, damaged_relation):
-    return [
-        replace(item, data=item.data + b"transport-corruption\n")
-        if item.relation == damaged_relation else item
-        for item in segments
-    ]
-
-
-def apply_archive(db, target, segments):
+def apply_archive(db, target, contents):
+    """把各段 COPY 字节按外键顺序写回隔离目标表。"""
     with db.connection.driver_connection.cursor() as cursor:
-        for rel, segment in zip(RELATIONS, segments, strict=True):
+        for rel in RELATIONS:
             columns = ", ".join(rel.columns)
             with cursor.copy(f"COPY {target[rel.key]} ({columns}) FROM STDIN WITH (FORMAT CSV)") as copy:
-                copy.write(segment.data)
+                copy.write(contents[rel.key])
 
 
-def reexport(db, target, relation):
+def reexport_digest(db, target, relation):
+    """重新导出目标表并返回字节摘要。"""
     columns = ", ".join(relation.columns)
     with db.connection.driver_connection.cursor() as cursor:
         with cursor.copy(
             f'COPY (SELECT {columns} FROM {target[relation.key]} '
             f'ORDER BY {relation.columns[0]} COLLATE "C") TO STDOUT WITH (FORMAT CSV)'
         ) as copy:
-            return Segment.capture(relation.key, b"".join(bytes(chunk) for chunk in copy))
+            return sha256(b"".join(bytes(chunk) for chunk in copy)).hexdigest()

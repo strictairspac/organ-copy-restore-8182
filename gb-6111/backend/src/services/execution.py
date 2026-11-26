@@ -8,6 +8,7 @@ from src.constants.job_state import JobState
 from src.domain import scenario
 from src.models.cases import cases
 from src.models.runs import runs
+from src.services import handoff as handoff_service
 from src.services.audit import record
 from src.utils.serial import content_digest
 
@@ -23,9 +24,17 @@ def service_one():
         task = db.execute(statement).mappings().first()
         if task is None:
             return False
-        payload = db.scalar(select(cases.c.payload).where(cases.c.id == task["case_id"]))
+        case = db.execute(
+            select(cases.c.payload, cases.c.code).where(cases.c.id == task["case_id"])
+        ).mappings().first()
+        credential = handoff_service.get(db, task["case_id"])
         try:
-            result = scenario.run(payload, task["parameter"], db)
+            result = scenario.run(
+                case["payload"], task["parameter"], db,
+                credential["credential"] if credential else None, case["code"],
+            )
+            package = result.pop("delivery")
+            handoff_service.save_delivery(db, task["id"], package)
             output = {"status": JobState.DONE, "result": result, "digest": content_digest(result)}
         except Exception as exc:
             # Let the failed database transaction roll back before persisting the error.

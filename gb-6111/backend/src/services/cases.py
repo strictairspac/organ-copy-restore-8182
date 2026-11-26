@@ -5,6 +5,7 @@ from sqlalchemy import insert, select
 
 from src.domain import scenario
 from src.models.cases import cases
+from src.services import handoff as handoff_service
 from .audit import record
 
 
@@ -26,7 +27,9 @@ def create(db, data, actor):
             validator(data.payload)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
-    change = db.execute(insert(cases).values(**data.model_dump(), code=f"CASE-{uuid4().hex[:12].upper()}", created_by=actor))
+    code = f"CASE-{uuid4().hex[:12].upper()}"
+    change = db.execute(insert(cases).values(**data.model_dump(), code=code, created_by=actor))
     case_id = change.inserted_primary_key[0]
+    handoff_service.issue(db, case_id, code, data.payload)
     record(db, "create_case", actor, "case", case_id)
     return get(db, case_id)

@@ -67,6 +67,27 @@ def validate(payload):
         raise ValueError("选中工单双重登记")
     if payload.get("simulate_damage") not in (None, *keys_by_table):
         raise ValueError("损伤段只能是 organs、visits、readings")
+    defect = payload.get("handoff_defect")
+    if defect is not None:
+        from .handoff import DEFECTS
+
+        if not isinstance(defect, dict) or set(defect) - {"defect", "visit_id", "reading_id"}:
+            raise ValueError("交接差错演练须包含 defect、visit_id 及可选 reading_id")
+        if defect.get("defect") not in DEFECTS:
+            raise ValueError("交接差错须为漏单、漏测记、夹带或换件之一")
+        visit_id = defect.get("visit_id")
+        if visit_id not in keys_by_table["visits"]:
+            raise ValueError("交接差错演练的工单不在源卷中")
+        reading_id = defect.get("reading_id")
+        if reading_id is not None and reading_id not in keys_by_table["readings"]:
+            raise ValueError("交接差错演练的测记不在源卷中")
+        if reading_id is not None:
+            owner = next(
+                (reading["visit_id"] for reading in payload["readings"] if reading["reading_id"] == reading_id),
+                None,
+            )
+            if owner != visit_id:
+                raise ValueError("交接差错演练的测记不属于所选工单")
 
 
 def create_tables(db, kind):
@@ -90,7 +111,7 @@ def write_source(db, names, payload):
 
 
 def select_sql(source, relation):
-    organs, visits = source["organs"], source["visits"]
+    visits = source["visits"]
     if relation.key == "organs":
         condition = f"WHERE organ_id IN (SELECT organ_id FROM {visits} WHERE visit_id = ANY(%s))"
     else:
@@ -99,3 +120,4 @@ def select_sql(source, relation):
         f"SELECT {', '.join(relation.columns)} FROM {source[relation.key]} "
         f"{condition} ORDER BY {relation.columns[0]} COLLATE \"C\""
     )
+

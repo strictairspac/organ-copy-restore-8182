@@ -7,8 +7,11 @@ import { el } from "../utils/dom.js";
 import { time } from "../utils/format.js";
 
 function reportState(run) {
+  const rejected = run.result?.verdict === "拒收";
   return el("div", {class: "stack", id: "run-state"}, status(run.status),
     el("p", {}, run.status === "queued" ? "后台正在处理，页面会自动更新。" : run.failure || run.result?.summary),
+    rejected ? el("p", {class: "feedback", "data-verdict": "拒收"},
+      `拒收涉及：${(run.result.involved_visits || []).join("、") || "—"}`) : null,
     run.status === "done" ? el("a", {class: "button", href: `#evidence/${run.id}`}, "查看业务证据") : null);
 }
 

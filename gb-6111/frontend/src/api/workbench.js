@@ -11,5 +11,8 @@ export const api = {
   review: id => request(`/runs/${id}/review`),
   submitReview: (id, data) => request(`/runs/${id}/review`, {method: "POST", data}),
   export: id => request(`/runs/${id}/export`, {raw: true}),
+  credential: caseId => request(`/cases/${caseId}/credential`, {raw: true}),
+  delivery: id => request(`/runs/${id}/delivery`, {raw: true}),
+  verify: body => request("/verify", {method: "POST", data: body}),
   audit: () => request("/audit", {signal: AbortSignal.timeout(5000)}),
 };

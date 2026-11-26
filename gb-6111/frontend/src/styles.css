@@ -115,3 +115,10 @@ td a[aria-current=true] { font-weight: 750; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.button-row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.verdict { border-left: .2rem solid var(--accent); padding: .65rem .85rem; background: var(--tint); display: grid; gap: .4rem; }
+.verdict-reject { border-left-color: var(--signal); }
+.verdict-title { font: 700 1.15rem/1.2 var(--title-font); }
+.verdict-reject .verdict-title { color: var(--signal); }
+.feature.verdict-reject { border-left-color: var(--signal); }
+.muted { color: var(--muted); }

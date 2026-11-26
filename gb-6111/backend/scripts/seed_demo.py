@@ -7,9 +7,10 @@ from migrations.v001_workbench import upgrade
 from src.config.resources import engine
 from src.config.settings import DEMO_PASSWORD
 from src.constants.roles import Role
-from src.domain.scenario import FIXTURES
+from src.domain.fixtures import FIXTURES
 from src.models.cases import cases
 from src.models.users import users
+from src.services import handoff as handoff_service
 from src.utils.passwords import hash_password
 
 
@@ -36,6 +37,9 @@ def seed():
                 })
         for fixture in FIXTURES:
             insert_new(db, cases, "code", {**fixture, "created_by": "seed"})
+        for case_id, code, payload in db.execute(select(cases.c.id, cases.c.code, cases.c.payload)).all():
+            if handoff_service.get(db, case_id) is None:
+                handoff_service.issue(db, case_id, code, payload)
         return {table.name: db.scalar(select(func.count()).select_from(table)) for table in (users, cases)}
 
 
